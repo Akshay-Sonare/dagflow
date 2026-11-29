@@ -183,6 +183,19 @@ def test_run_dry_run_reports_missing_params(
     assert main(["run", str(path), "--dry-run", "-p", "region=EU"]) == 0
 
 
+def test_run_dry_run_rejects_pool_without_limit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "pooled.py"
+    path.write_text(
+        "from dagflow import Workflow\nworkflow = Workflow('p')\n"
+        "@workflow.task(pool='api')\ndef a(): return 1\n"
+    )
+    assert main(["run", str(path), "--dry-run"]) == 2
+    assert "pool 'api'" in capsys.readouterr().err
+    assert main(["run", str(path), "--dry-run", "--pool", "api=2"]) == 0
+
+
 def test_summary_reports_critical_path(wf_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", str(wf_file), "--json", "-q"]) == 0
     out = json.loads(capsys.readouterr().out)

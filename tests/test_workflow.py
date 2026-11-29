@@ -307,3 +307,16 @@ def test_run_inside_running_loop_points_to_arun() -> None:
         assert (await wf.arun())["one"] == 1
 
     asyncio.run(main())
+
+
+def test_validate_checks_pools_only_when_given() -> None:
+    wf = Workflow("pooled")
+
+    @wf.task(pool="api")
+    def fetch() -> int:
+        return 1
+
+    wf.validate()  # pools unknown: not checked
+    wf.validate(pools=["api"])
+    with pytest.raises(ValueError, match="pool 'api'"):
+        wf.validate(pools=[])
