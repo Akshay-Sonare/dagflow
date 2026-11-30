@@ -9,6 +9,7 @@ import pytest
 
 from dagflow.cache import SQLiteCache
 from dagflow.cli import load_workflow, main, parse_param, parse_pool, split_spec
+from dagflow.server import Dashboard, DashboardServer
 
 WORKFLOW_SOURCE = """
 from dagflow import Workflow
@@ -414,3 +415,24 @@ def test_params_file_errors(
         params.write_text(content)
     assert main(["run", str(wf_file), "--params-file", str(params)]) == 2
     assert message in capsys.readouterr().err
+
+
+def test_ui_passes_run_limits_to_the_dashboard(
+    wf_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stop_immediately(self: object, poll_interval: float = 0.5) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("dagflow.cli.DashboardServer.serve_forever", stop_immediately)
+    seen: list[Dashboard] = []
+    real = DashboardServer.__init__
+
+    def spy(self: DashboardServer, dashboard: Dashboard, *a: object, **kw: object) -> None:
+        seen.append(dashboard)
+        real(self, dashboard, *a, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr("dagflow.cli.DashboardServer.__init__", spy)
+    argv = ["ui", str(wf_file), "--port", "0", "--no-browser", "--fail-fast", "--timeout", "7"]
+    assert main(argv) == 0
+    assert seen[0].fail_fast is True
+    assert seen[0].timeout == 7.0

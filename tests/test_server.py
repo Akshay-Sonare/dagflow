@@ -526,3 +526,45 @@ def test_run_result_includes_cache_stats_and_critical_path() -> None:
         assert done["result"]["cache"] == {"hits": 2, "misses": 0, "hit_rate": 1.0}
     finally:
         srv.shutdown()
+
+
+def _slow_and_failing() -> Workflow:
+    wf = Workflow("slow")
+
+    @wf.task
+    async def slow() -> str:
+        await asyncio.sleep(5)
+        return "done"
+
+    @wf.task
+    async def boom() -> str:
+        await asyncio.sleep(0.05)
+        raise RuntimeError("kaboom")
+
+    return wf
+
+
+def _run_to_end(dashboard: Dashboard) -> dict[str, Any]:
+    srv = DashboardServer(dashboard, port=0)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        _, run = request(srv, "/api/runs", {})
+        stream(srv, run["id"])
+        _, detail = request(srv, f"/api/runs/{run['id']}")
+        return dict(detail)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=5)
+
+
+def test_dashboard_run_timeout_cancels_slow_tasks() -> None:
+    detail = _run_to_end(Dashboard(_slow_and_failing(), timeout=0.3))
+    assert detail["result"]["tasks"]["slow"]["state"] == "cancelled"
+
+
+def test_dashboard_fail_fast_cancels_independent_tasks() -> None:
+    detail = _run_to_end(Dashboard(_slow_and_failing(), fail_fast=True))
+    states = {name: t["state"] for name, t in detail["result"]["tasks"].items()}
+    assert states == {"slow": "cancelled", "boom": "failed"}

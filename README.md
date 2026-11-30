@@ -172,7 +172,8 @@ Opens a local dashboard (http://127.0.0.1:8765) where you can:
 
 It is built with the standard library only (`http.server` plus a single HTML page with no
 build step), so `dagflow` still has zero runtime dependencies. It binds to localhost by
-default; useful flags are `--port`, `--cache results.db`, `-j` and `--no-browser`.
+default; useful flags are `--port`, `--cache results.db`, `-j`, `--pool`, `--timeout`,
+`--fail-fast` (the last two apply to every run started from the page) and `--no-browser`.
 
 The JSON API behind it is usable on its own:
 

@@ -233,12 +233,16 @@ class Dashboard:
         cache: Cache | None = None,
         max_concurrency: int = 8,
         pools: Mapping[str, int] | None = None,
+        fail_fast: bool = False,
+        timeout: float | None = None,
         history: int = 25,
     ) -> None:
         self.workflow = workflow
         self.cache = cache
         self.max_concurrency = max_concurrency
         self.pools = pools
+        self.fail_fast = fail_fast
+        self.timeout = timeout
         self.history = history
         self._runs: OrderedDict[int, RunRecord] = OrderedDict()
         self._ids = itertools.count(1)
@@ -306,6 +310,8 @@ class Dashboard:
             max_concurrency=self.max_concurrency,
             pools=self.pools,
             cache=self.cache,
+            fail_fast=self.fail_fast,
+            timeout=self.timeout,
             listeners=[record.add_event],
         )
 
