@@ -483,3 +483,20 @@ def test_ui_passes_run_limits_to_the_dashboard(
     assert main(argv) == 0
     assert seen[0].fail_fast is True
     assert seen[0].timeout == 7.0
+
+
+def test_run_warns_about_unused_param_with_suggestion(
+    wf_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["run", f"{wf_file}:workflow", "-q", "-p", "cont=2", "-p", "count=2"])
+    err = capsys.readouterr().err
+    assert code == 0
+    assert "warning: param 'cont' is not used by any task (did you mean 'count'?)" in err
+    assert "'count'" not in err.replace("did you mean 'count'?", "")
+
+
+def test_run_dry_run_warns_about_unused_param(
+    wf_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["run", f"{wf_file}:workflow", "--dry-run", "-p", "zzz=1"]) == 0
+    assert "warning: param 'zzz' is not used by any task" in capsys.readouterr().err

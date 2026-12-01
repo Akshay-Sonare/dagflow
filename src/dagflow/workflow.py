@@ -145,6 +145,11 @@ class Workflow:
                     needed.setdefault(param, []).append(item.name)
         return needed
 
+    def unused_params(self, params: Iterable[str]) -> list[str]:
+        """Names in ``params`` that no task takes as a parameter (usually a typo)."""
+        known = {p for item in self._tasks.values() for p in item.inputs} - set(self._tasks)
+        return sorted(set(params) - known)
+
     def select(
         self, targets: Iterable[str] | None = None, tags: Iterable[str] | None = None
     ) -> list[str] | None:

@@ -53,7 +53,7 @@ print(result["revenue"])
 | **Run timeout** | `wf.run(timeout=30)` / `dagflow run --timeout 30` cancels running tasks and skips the rest once the whole run exceeds the limit. |
 | **Failure handling** | Failed tasks skip only their descendants; independent branches keep going. `fail_fast=True` cancels everything instead. |
 | **Caching** | Content-addressed keys over the task's *bytecode* and canonicalised inputs, so editing a task invalidates its cache. In-memory (optional `ttl` and LRU `max_size`) and SQLite (optional `ttl`) backends, or bring your own via a `Protocol`. |
-| **Validation up front** | Cycles (with the offending path), unknown tasks and missing inputs are reported before anything runs. |
+| **Validation up front** | Cycles (with the offending path), unknown tasks and missing inputs are reported before anything runs. The CLI also warns about `-p` params no task uses, with a did-you-mean (`Workflow.unused_params()` for library use). |
 | **Partial runs** | `targets=[...]` runs only the requested tasks and their ancestors. |
 | **Tag filters** | `tags=[...]` / `-T tag` runs every task carrying a tag, plus what it depends on. Combines with `targets`. |
 | **Observability** | The run summary lists each failed task (and mapped item) with its error, even with `-q`. Typed lifecycle events on a pub/sub bus; the CLI's live reporter is just one listener. |
