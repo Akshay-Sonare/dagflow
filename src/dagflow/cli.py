@@ -265,7 +265,7 @@ def _stage(wf: Workflow, layer: list[str]) -> str:
 def _dry_run(wf: Workflow, args: argparse.Namespace) -> int:
     """Validate against the given params and print the stages without running anything."""
     targets, tags = args.target or None, args.tag or None
-    wf.validate(run_params(args), targets=targets, tags=tags)
+    wf.validate(run_params(args), targets=targets, tags=tags, pools=[name for name, _ in args.pool])
     for i, layer in enumerate(wf.plan(targets=targets, tags=tags), start=1):
         print(f"stage {i}: {_stage(wf, layer)}")
     print("\ndry run: validation passed, nothing was executed", file=sys.stderr)

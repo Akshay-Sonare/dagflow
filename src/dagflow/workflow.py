@@ -170,10 +170,15 @@ class Workflow:
         *,
         targets: Iterable[str] | None = None,
         tags: Iterable[str] | None = None,
+        pools: Iterable[str] | None = None,
     ) -> DAG:
         """Check the workflow can run with ``params`` and return its (sub)graph.
 
+        When ``pools`` (the names of the pools the run sets a limit for) is given, selected
+        tasks that use any other pool are rejected, as they would be at run time.
+
         Raises:
+            ValueError: a selected task uses a pool that has no limit in ``pools``.
             UnknownTaskError: an ``after=`` link or target names no task.
             CycleError: the dependencies are circular.
             MissingInputError: a task has an input nobody provides.
@@ -184,6 +189,7 @@ class Workflow:
             graph = graph.subgraph(selected)
         graph.topological_order()
         provided = set(params)
+        known_pools = set(pools or ())
         for name in graph:
             item = self._tasks[name]
             missing = [
@@ -193,6 +199,8 @@ class Workflow:
             ]
             if missing:
                 raise MissingInputError(name, missing, candidates=[*self._tasks, *provided])
+            if pools is not None and item.pool is not None and item.pool not in known_pools:
+                raise ValueError(f"task {name!r} uses pool {item.pool!r} but the run sets no limit")
         return graph
 
     def plan(
