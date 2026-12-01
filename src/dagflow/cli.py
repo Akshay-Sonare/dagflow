@@ -319,7 +319,14 @@ def _cmd_plan(args: argparse.Namespace) -> int:
 def _cmd_ui(args: argparse.Namespace) -> int:
     wf = load_workflow(args.workflow)
     cache = SQLiteCache(args.cache) if args.cache else None
-    dashboard = Dashboard(wf, cache=cache, max_concurrency=args.jobs, pools=dict(args.pool) or None)
+    dashboard = Dashboard(
+        wf,
+        cache=cache,
+        max_concurrency=args.jobs,
+        pools=dict(args.pool) or None,
+        fail_fast=args.fail_fast,
+        timeout=args.timeout,
+    )
     try:
         server = DashboardServer(dashboard, args.host, args.port, verbose=args.verbose)
     except OSError as exc:
@@ -456,6 +463,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="cap concurrent tasks of a pool (see @task(pool=...)); repeatable",
     )
     ui.add_argument("--cache", metavar="PATH", help="SQLite file for cached task results")
+    ui.add_argument(
+        "--fail-fast", action="store_true", help="cancel a run's tasks on first failure"
+    )
+    ui.add_argument(
+        "--timeout", type=float, metavar="SECONDS", help="cancel each run after this long"
+    )
     ui.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
     ui.add_argument("-v", "--verbose", action="store_true", help="log every HTTP request")
     ui.set_defaults(handler=_cmd_ui)
