@@ -10,6 +10,7 @@ from dagflow import (
     Event,
     EventType,
     MemoryCache,
+    RunFailedError,
     Skip,
     TaskFailedError,
     TaskState,
@@ -610,3 +611,35 @@ def test_context_param_found_when_type_hints_cannot_be_resolved() -> None:
 
     assert wf["work"].context_param == "ctx"
     assert wf.run()["work"] == "work"
+
+
+def test_raise_for_failures() -> None:
+    wf = Workflow("rf")
+
+    @wf.task
+    def good() -> int:
+        return 1
+
+    @wf.task
+    def bad() -> int:
+        raise ValueError("boom")
+
+    @wf.task
+    def after(bad: int) -> int:
+        return bad
+
+    result = wf.run()
+    with pytest.raises(RunFailedError, match=r"1 task\(s\).*bad: ValueError: boom") as exc:
+        result.raise_for_failures()
+    assert list(exc.value.failures) == ["bad"]
+    assert isinstance(exc.value.__cause__, ValueError)
+
+
+def test_raise_for_failures_ok_and_skip() -> None:
+    wf = Workflow("rf-ok")
+
+    @wf.task
+    def maybe() -> int:
+        raise Skip("nothing to do")
+
+    wf.run().raise_for_failures()  # does not raise
