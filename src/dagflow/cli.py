@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import importlib
 import importlib.util
 import json
@@ -213,8 +214,18 @@ def format_summary(result: RunResult) -> str:
     return "\n".join(lines)
 
 
+def _warn_unused_params(wf: Workflow, params: dict[str, Any]) -> None:
+    """Warn about run params no task uses; a typo'd name would otherwise silently use defaults."""
+    accepted = sorted({p for t in wf for p in t.inputs if p not in wf})
+    for name in wf.unused_params(params):
+        close = difflib.get_close_matches(name, accepted, n=1)
+        hint = f" (did you mean {close[0]!r}?)" if close else ""
+        print(f"warning: param {name!r} is not used by any task{hint}", file=sys.stderr)
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     wf = load_workflow(args.workflow)
+    _warn_unused_params(wf, run_params(args))
     if args.dry_run:
         return _dry_run(wf, args)
     if args.events == "-" and args.json:

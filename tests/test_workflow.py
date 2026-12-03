@@ -320,3 +320,17 @@ def test_validate_checks_pools_only_when_given() -> None:
     wf.validate(pools=["api"])
     with pytest.raises(ValueError, match="pool 'api'"):
         wf.validate(pools=[])
+
+
+def test_unused_params_ignores_task_names_and_known_inputs() -> None:
+    wf = Workflow("w")
+
+    @wf.task
+    def a(region: str = "EU") -> str:
+        return region
+
+    @wf.task
+    def b(a: str, limit: int = 1) -> str:
+        return a
+
+    assert wf.unused_params(["region", "limit", "a", "regoin"]) == ["a", "regoin"]
