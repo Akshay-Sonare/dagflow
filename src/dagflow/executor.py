@@ -19,7 +19,7 @@ from enum import StrEnum
 from typing import Any
 
 from dagflow.cache import MISSING, Cache, cache_key
-from dagflow.errors import MapError, Skip, TaskFailedError, TaskTimeoutError
+from dagflow.errors import MapError, RunFailedError, Skip, TaskFailedError, TaskTimeoutError
 from dagflow.events import Event, EventBus, EventType
 from dagflow.graph import DAG
 from dagflow.task import Context, Task
@@ -69,6 +69,19 @@ class RunResult:
         return not any(
             r.state in (TaskState.FAILED, TaskState.CANCELLED) for r in self.results.values()
         )
+
+    def raise_for_failures(self) -> None:
+        """Raise :class:`RunFailedError` if any task failed or was cancelled.
+
+        Deliberate skips are not failures. The first task error becomes ``__cause__``.
+        """
+        failures = {
+            name: r.error
+            for name, r in self.results.items()
+            if r.state in (TaskState.FAILED, TaskState.CANCELLED)
+        }
+        if failures:
+            raise RunFailedError(failures)
 
     def __getitem__(self, name: str) -> Any:
         result = self.results[name]

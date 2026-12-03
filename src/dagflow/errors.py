@@ -98,6 +98,22 @@ class TaskFailedError(DagflowError):
         self.__cause__ = cause
 
 
+class RunFailedError(DagflowError):
+    """Raised by ``RunResult.raise_for_failures()`` when a run had failed or cancelled tasks."""
+
+    def __init__(self, failures: Mapping[str, BaseException | None]) -> None:
+        self.failures = dict(failures)
+        shown = [
+            f"{name}: {type(e).__name__}: {e}" if e else f"{name}: cancelled"
+            for name, e in list(self.failures.items())[:3]
+        ]
+        more = f" (+{len(self.failures) - 3} more)" if len(self.failures) > 3 else ""
+        super().__init__(
+            f"{len(self.failures)} task(s) did not succeed: " + "; ".join(shown) + more
+        )
+        self.__cause__ = next((e for e in self.failures.values() if e is not None), None)
+
+
 class Skip(DagflowError):
     """Raise from a task to skip it on purpose (e.g. nothing to do for these params).
 

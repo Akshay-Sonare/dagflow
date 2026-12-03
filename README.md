@@ -51,7 +51,7 @@ print(result["revenue"])
 | **Timeouts** | Per-attempt, distinguishing a real timeout from a `TimeoutError` the task raised itself. |
 | **Opt-out** | Raise `dagflow.Skip("reason")` from a task to skip it (and its descendants) on purpose; no retries, and the run still counts as successful. |
 | **Run timeout** | `wf.run(timeout=30)` / `dagflow run --timeout 30` cancels running tasks and skips the rest once the whole run exceeds the limit. |
-| **Failure handling** | Failed tasks skip only their descendants; independent branches keep going. `fail_fast=True` cancels everything instead. |
+| **Failure handling** | Failed tasks skip only their descendants; independent branches keep going. `fail_fast=True` cancels everything instead. `result.raise_for_failures()` turns a failed run into a `RunFailedError` listing every failed task. |
 | **Caching** | Content-addressed keys over the task's *bytecode* and canonicalised inputs, so editing a task invalidates its cache. In-memory (optional `ttl` and LRU `max_size`) and SQLite (optional `ttl`) backends, or bring your own via a `Protocol`. |
 | **Validation up front** | Cycles (with the offending path), unknown tasks and missing inputs are reported before anything runs. The CLI also warns about `-p` params no task uses, with a did-you-mean (`Workflow.unused_params()` for library use). |
 | **Partial runs** | `targets=[...]` runs only the requested tasks and their ancestors. |
