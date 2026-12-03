@@ -31,6 +31,11 @@ class Workflow:
     """
 
     def __init__(self, name: str = "workflow") -> None:
+        if not isinstance(name, str):
+            raise TypeError(
+                f"Workflow name must be a string, got {type(name).__name__}; "
+                "create it empty and register tasks with wf.add(task)"
+            )
         self.name = name
         self._tasks: dict[str, Task] = {}
 
