@@ -334,3 +334,12 @@ def test_unused_params_ignores_task_names_and_known_inputs() -> None:
         return a
 
     assert wf.unused_params(["region", "limit", "a", "regoin"]) == ["a", "regoin"]
+
+
+def test_workflow_name_must_be_a_string() -> None:
+    @task
+    def a() -> int:
+        return 1
+
+    with pytest.raises(TypeError, match=r"wf\.add"):
+        Workflow([a])  # type: ignore[arg-type]
