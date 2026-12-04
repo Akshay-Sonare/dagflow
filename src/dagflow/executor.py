@@ -190,6 +190,8 @@ class Executor:
             tasks are cancelled and unstarted ones skipped, so the run is not ``ok``.
         pools: Concurrency limits for named task pools (``@task(pool=...)``), applied on top
             of ``max_concurrency``. A task naming a pool that has no limit is an error.
+        refresh: Skip cache reads so every cached task runs again, but still write the fresh
+            results back (the equivalent of ``make -B`` for the cache).
         bus: Where lifecycle events are published.
     """
 
@@ -201,6 +203,7 @@ class Executor:
         fail_fast: bool = False,
         pools: Mapping[str, int] | None = None,
         timeout: float | None = None,
+        refresh: bool = False,
         bus: EventBus | None = None,
     ) -> None:
         if max_concurrency < 1:
@@ -211,6 +214,7 @@ class Executor:
         self.max_concurrency = max_concurrency
         self.cache = cache
         self.fail_fast = fail_fast
+        self.refresh = refresh
         self.pools = dict(pools or {})
         for pool, limit in self.pools.items():
             if limit < 1:
@@ -431,7 +435,7 @@ class Executor:
         cache = self.cache if task.cache else None
         key = cache_key(task, inputs) if cache is not None else None
 
-        if cache is not None and key is not None:
+        if cache is not None and key is not None and not self.refresh:
             result.cache_lookup = True
             try:
                 hit = await asyncio.to_thread(cache.get, key)
