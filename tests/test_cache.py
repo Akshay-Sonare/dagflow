@@ -163,3 +163,22 @@ def test_changed_parameter_default_invalidates_cache() -> None:
     assert build(10).run(cache=cache)["f"] == 10
     assert build(10).run(cache=cache)["f"] == 10  # unchanged default still hits
     assert calls == [5, 10]
+
+
+def test_refresh_recomputes_but_stores_fresh_result() -> None:
+    wf = Workflow("r")
+    calls = []
+
+    @wf.task(cache=True)
+    def a() -> int:
+        calls.append(1)
+        return len(calls)
+
+    cache = MemoryCache()
+    assert wf.run(cache=cache)["a"] == 1
+    assert wf.run(cache=cache)["a"] == 1  # served from cache
+    refreshed = wf.run(cache=cache, refresh=True)
+    assert refreshed["a"] == 2
+    assert len(calls) == 2
+    assert refreshed.cache_stats()["hits"] == 0
+    assert wf.run(cache=cache)["a"] == 2  # the refreshed value was written back
