@@ -240,6 +240,7 @@ How a run works:
 pytest --cov          # tests (+ doctests) with coverage
 mypy                  # strict type checking
 ruff check . && ruff format --check .
+python benchmarks/scheduler.py   # scheduler overhead: no-op tasks per second
 ```
 
 CI runs lint and type checks, plus the test suite on Linux, macOS and Windows
