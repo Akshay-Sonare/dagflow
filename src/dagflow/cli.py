@@ -248,6 +248,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             cache=cache,
             fail_fast=args.fail_fast,
             timeout=args.timeout,
+            refresh=args.refresh,
             listeners=listeners,
         )
     finally:
@@ -427,6 +428,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--cache", metavar="PATH", help="SQLite file for cached task results")
     run.add_argument("--fail-fast", action="store_true", help="cancel everything on failure")
+    run.add_argument(
+        "--refresh",
+        action="store_true",
+        help="ignore cached results and recompute (fresh results are still cached)",
+    )
     run.add_argument(
         "--timeout", type=float, metavar="SECONDS", help="cancel the whole run after this long"
     )

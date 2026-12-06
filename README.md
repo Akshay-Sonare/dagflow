@@ -52,7 +52,7 @@ print(result["revenue"])
 | **Opt-out** | Raise `dagflow.Skip("reason")` from a task to skip it (and its descendants) on purpose; no retries, and the run still counts as successful. |
 | **Run timeout** | `wf.run(timeout=30)` / `dagflow run --timeout 30` cancels running tasks and skips the rest once the whole run exceeds the limit. |
 | **Failure handling** | Failed tasks skip only their descendants; independent branches keep going. `fail_fast=True` cancels everything instead. `result.raise_for_failures()` turns a failed run into a `RunFailedError` listing every failed task. |
-| **Caching** | Content-addressed keys over the task's *bytecode* and canonicalised inputs, so editing a task invalidates its cache. In-memory (optional `ttl` and LRU `max_size`) and SQLite (optional `ttl`) backends, or bring your own via a `Protocol`. |
+| **Caching** | Content-addressed keys over the task's *bytecode* and canonicalised inputs, so editing a task invalidates its cache. In-memory (optional `ttl` and LRU `max_size`) and SQLite (optional `ttl`) backends, or bring your own via a `Protocol`. `run(refresh=True)` / `--refresh` recomputes cached tasks and stores the fresh results. |
 | **Validation up front** | Cycles (with the offending path), unknown tasks and missing inputs are reported before anything runs. The CLI also warns about `-p` params no task uses, with a did-you-mean (`Workflow.unused_params()` for library use). |
 | **Partial runs** | `targets=[...]` runs only the requested tasks and their ancestors. |
 | **Tag filters** | `tags=[...]` / `-T tag` runs every task carrying a tag, plus what it depends on. Combines with `targets`. |
@@ -145,6 +145,7 @@ dagflow run   pipeline.py -o result.json              # keep the readable summar
 dagflow cache info  .dagflow.db                     # entries, size and age of a --cache file
 dagflow cache clear .dagflow.db [--older-than 86400] # drop everything, or only stale entries
 dagflow run   pipeline.py --params-file params.json  # JSON object of params; -p overrides it
+dagflow run   pipeline.py --cache .dagflow.db --refresh  # recompute everything, re-store results
 dagflow run   pipeline.py --pool api=2              # limit tasks declared with @task(pool="api")
 dagflow run   pipeline.py -T nightly                # every task tagged "nightly" + its deps
 ```

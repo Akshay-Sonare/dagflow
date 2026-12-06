@@ -277,6 +277,23 @@ def test_summary_reports_cache_hit_rate(tmp_path: Path, capsys: pytest.CaptureFi
     assert "cache: 1 hit, 0 miss (100%)" in capsys.readouterr().err
 
 
+def test_refresh_flag_ignores_cached_results(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "c.py"
+    path.write_text(
+        "from dagflow import Workflow\nworkflow = Workflow('c')\n"
+        "@workflow.task(cache=True)\ndef a(): return 1\n"
+    )
+    cache = str(tmp_path / "cache.db")
+    assert main(["run", str(path), "-q", "--cache", cache]) == 0
+    capsys.readouterr()
+    assert main(["run", str(path), "-q", "--cache", cache, "--refresh"]) == 0
+    assert "1 hit" not in capsys.readouterr().err
+    assert main(["run", str(path), "-q", "--cache", cache]) == 0
+    assert "cache: 1 hit" in capsys.readouterr().err
+
+
 PRICE_EXAMPLE = Path(__file__).parent.parent / "examples" / "price_check.py"
 
 

@@ -232,6 +232,7 @@ class Workflow:
         fail_fast: bool = False,
         pools: Mapping[str, int] | None = None,
         timeout: float | None = None,
+        refresh: bool = False,
         listeners: Iterable[Listener] = (),
     ) -> RunResult:
         """Run the workflow on the current event loop. See :meth:`run`."""
@@ -246,6 +247,7 @@ class Workflow:
             fail_fast=fail_fast,
             pools=pools,
             timeout=timeout,
+            refresh=refresh,
             bus=bus,
         )
         return await executor.execute(self.name, self._tasks, graph, params)
@@ -261,6 +263,7 @@ class Workflow:
         fail_fast: bool = False,
         pools: Mapping[str, int] | None = None,
         timeout: float | None = None,
+        refresh: bool = False,
         listeners: Iterable[Listener] = (),
     ) -> RunResult:
         """Validate and run the workflow, blocking until every task has settled.
@@ -275,6 +278,7 @@ class Workflow:
             pools: Limits for named task pools, e.g. ``{"api": 2}`` (see ``@task(pool=...)``).
             timeout: Wall-clock limit (seconds) for the whole run; on expiry running tasks are
                 cancelled and the rest skipped.
+            refresh: Ignore cached results (skip cache reads) but store the fresh ones.
             listeners: Callables that receive every :class:`~dagflow.events.Event`.
 
         Raises:
@@ -300,6 +304,7 @@ class Workflow:
                 fail_fast=fail_fast,
                 pools=pools,
                 timeout=timeout,
+                refresh=refresh,
                 listeners=listeners,
             )
         )
