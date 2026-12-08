@@ -17,7 +17,7 @@ from typing import Any, ClassVar, TextIO
 
 from dagflow import __version__
 from dagflow.cache import SQLiteCache
-from dagflow.errors import DagflowError
+from dagflow.errors import DagflowError, UnknownTaskError
 from dagflow.events import Event, EventType, Listener
 from dagflow.executor import RunResult, TaskState
 from dagflow.server import (
@@ -223,8 +223,32 @@ def _warn_unused_params(wf: Workflow, params: dict[str, Any]) -> None:
         print(f"warning: param {name!r} is not used by any task{hint}", file=sys.stderr)
 
 
+def _selection(wf: Workflow, args: argparse.Namespace) -> tuple[list[str] | None, list[str] | None]:
+    """Resolve ``-t/-T/-x`` into the ``(targets, tags)`` to hand to the workflow.
+
+    ``-x`` removes the named tasks and everything downstream of them; with no
+    ``-x`` the ``-t``/``-T`` values pass through untouched.
+    """
+    targets, tags = args.target or None, args.tag or None
+    if not args.exclude:
+        return targets, tags
+    dag = wf.dag()
+    dropped: set[str] = set()
+    for name in args.exclude:
+        if name not in wf:
+            raise UnknownTaskError(name, candidates=list(wf.tasks))
+        dropped |= {name, *dag.descendants(name)}
+    chosen = wf.select(targets, tags)
+    pool = set(dag.subgraph(chosen)) if chosen else set(dag)
+    keep = [n for n in dag.topological_order() if n in pool and n not in dropped]
+    if not keep:
+        raise DagflowError("--exclude leaves no tasks to run")
+    return keep, None
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     wf = load_workflow(args.workflow)
+    targets, tags = _selection(wf, args)
     _warn_unused_params(wf, run_params(args))
     if args.dry_run:
         return _dry_run(wf, args)
@@ -241,8 +265,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     try:
         result = wf.run(
             run_params(args),
-            targets=args.target or None,
-            tags=args.tag or None,
+            targets=targets,
+            tags=tags,
             max_concurrency=args.jobs,
             pools=dict(args.pool) or None,
             cache=cache,
@@ -276,7 +300,7 @@ def _stage(wf: Workflow, layer: list[str]) -> str:
 
 def _dry_run(wf: Workflow, args: argparse.Namespace) -> int:
     """Validate against the given params and print the stages without running anything."""
-    targets, tags = args.target or None, args.tag or None
+    targets, tags = _selection(wf, args)
     wf.validate(run_params(args), targets=targets, tags=tags, pools=[name for name, _ in args.pool])
     for i, layer in enumerate(wf.plan(targets=targets, tags=tags), start=1):
         print(f"stage {i}: {_stage(wf, layer)}")
@@ -287,7 +311,8 @@ def _dry_run(wf: Workflow, args: argparse.Namespace) -> int:
 def _cmd_graph(args: argparse.Namespace) -> int:
     wf = load_workflow(args.workflow)
     dag = wf.dag()
-    selected = wf.select(args.target, args.tag)
+    targets, tags = _selection(wf, args)
+    selected = wf.select(targets, tags)
     if selected:
         dag = dag.subgraph(selected)
     print(dag.to_mermaid() if args.format == "mermaid" else dag.to_dot(wf.name))
@@ -296,7 +321,8 @@ def _cmd_graph(args: argparse.Namespace) -> int:
 
 def _cmd_plan(args: argparse.Namespace) -> int:
     wf = load_workflow(args.workflow)
-    stages = wf.plan(targets=args.target or None, tags=args.tag or None)
+    targets, tags = _selection(wf, args)
+    stages = wf.plan(targets=targets, tags=tags)
     required = wf.required_params()
     if args.json:
         doc = {
@@ -405,6 +431,13 @@ def build_parser() -> argparse.ArgumentParser:
         )
         p.add_argument(
             "-T", "--tag", action="append", help="also select tasks with this tag (and their deps)"
+        )
+        p.add_argument(
+            "-x",
+            "--exclude",
+            action="append",
+            metavar="TASK",
+            help="leave out this task and everything downstream of it; repeatable",
         )
 
     run = sub.add_parser("run", help="execute a workflow")

@@ -517,3 +517,28 @@ def test_run_dry_run_warns_about_unused_param(
 ) -> None:
     assert main(["run", f"{wf_file}:workflow", "--dry-run", "-p", "zzz=1"]) == 0
     assert "warning: param 'zzz' is not used by any task" in capsys.readouterr().err
+
+
+def test_exclude_drops_task_and_descendants(
+    wf_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["run", str(wf_file), "-x", "total", "--json", "-q"]) == 0
+    assert list(json.loads(capsys.readouterr().out)["tasks"]) == ["numbers"]
+    assert main(["plan", str(wf_file), "-x", "broken"]) == 0
+    out = capsys.readouterr().out
+    assert "total" in out
+    assert "broken" not in out
+    assert main(["graph", str(wf_file), "-x", "broken"]) == 0
+    assert "broken" not in capsys.readouterr().out
+
+
+def test_exclude_combines_with_target(wf_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["run", str(wf_file), "-x", "numbers", "-q"]) == 2
+    assert "leaves no tasks" in capsys.readouterr().err
+    assert main(["run", str(wf_file), "-t", "total", "-x", "broken", "--json", "-q"]) == 0
+    assert list(json.loads(capsys.readouterr().out)["tasks"]) == ["numbers", "total"]
+
+
+def test_exclude_unknown_task_suggests(wf_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["run", str(wf_file), "-x", "totl", "-q"]) == 2
+    assert "did you mean" in capsys.readouterr().err.lower()
