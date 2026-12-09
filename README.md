@@ -137,6 +137,7 @@ dagflow plan  examples/sales_report.py --json       # the same plan as machine-r
 dagflow graph examples/sales_report.py              # Mermaid diagram
 dagflow graph examples/sales_report.py -f dot | dot -Tpng > graph.png
 dagflow run   examples/sales_report.py -t revenue_by_customer --json
+dagflow run   examples/sales_report.py --mermaid run.mmd  # diagram coloured by each task's outcome
 dagflow run   examples/sales_report.py --dry-run -p region=EU  # validate params + show stages, run nothing
 # the run summary (and --json) also reports the critical path (the slowest dependency chain)
 # and, when --cache is used, the cache hit rate

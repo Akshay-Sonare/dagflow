@@ -141,6 +141,16 @@ class Workflow:
                 graph.add_edge(upstream, item.name)
         return graph
 
+    def to_mermaid(self, result: RunResult | None = None) -> str:
+        """Mermaid diagram of the graph; with a finished ``result``, restricted to the tasks
+        that run covered and coloured by each task's final state."""
+        dag = self.dag()
+        if result is None:
+            return dag.to_mermaid()
+        names = [n for n in result.results if n in self._tasks]
+        states = {n: str(result.results[n].state) for n in names}
+        return dag.subgraph(names).to_mermaid(states)
+
     def required_params(self) -> dict[str, list[str]]:
         """Run params with no default, mapped to the tasks that need them."""
         needed: dict[str, list[str]] = {}

@@ -517,3 +517,47 @@ def test_run_dry_run_warns_about_unused_param(
 ) -> None:
     assert main(["run", f"{wf_file}:workflow", "--dry-run", "-p", "zzz=1"]) == 0
     assert "warning: param 'zzz' is not used by any task" in capsys.readouterr().err
+
+
+def test_run_mermaid_colours_nodes_by_final_state(tmp_path: Path) -> None:
+    flow = tmp_path / "mixed.py"
+    flow.write_text(
+        "from dagflow import Workflow\n"
+        "workflow = Workflow()\n"
+        "@workflow.task\n"
+        "def ok(): return 1\n"
+        "@workflow.task\n"
+        "def boom(ok): raise RuntimeError('x')\n"
+        "@workflow.task\n"
+        "def after_boom(boom): return 2\n"
+    )
+    out = tmp_path / "run.mmd"
+    assert main(["run", str(flow), "-q", "--mermaid", str(out)]) == 1
+    text = out.read_text()
+    assert "boom --> after_boom" in text
+    assert "class ok success" in text
+    assert "class boom failed" in text
+    assert "class after_boom skipped" in text
+    assert "classDef cancelled" not in text
+
+
+def test_mermaid_covers_only_the_tasks_that_were_run() -> None:
+    wf = Workflow("w")
+
+    @wf.task
+    def a() -> int:
+        return 1
+
+    @wf.task
+    def b(a: int) -> int:
+        return a
+
+    @wf.task
+    def c() -> int:
+        return 3
+
+    text = wf.to_mermaid(wf.run(targets=["b"]))
+    assert 'c["c"]' not in text
+    assert "class b success" in text
+    assert 'c["c"]' in wf.to_mermaid()
+    assert "classDef" not in wf.to_mermaid()
