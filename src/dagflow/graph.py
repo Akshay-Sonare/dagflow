@@ -148,10 +148,17 @@ class DAG:
         nodes = [n for n in self._up if n in keep]
         return DAG(nodes, ((u, d) for u, d in self.edges() if u in keep and d in keep))
 
-    def to_mermaid(self) -> str:
+    def to_mermaid(self, states: Mapping[str, str] | None = None) -> str:
+        """Mermaid flowchart. ``states`` maps node -> state name (e.g. ``"failed"``) and
+        colours those nodes with a ``classDef`` of that name; unknown nodes stay plain."""
+        order = self.topological_order()
         lines = ["graph TD"]
-        lines += [f'    {_ident(n)}["{n}"]' for n in self.topological_order()]
+        lines += [f'    {_ident(n)}["{n}"]' for n in order]
         lines += [f"    {_ident(u)} --> {_ident(d)}" for u, d in self.edges()]
+        if states:
+            used = sorted({states[n] for n in order if n in states})
+            lines += [f"    classDef {s} {_STATE_STYLES.get(s, _DEFAULT_STYLE)}" for s in used]
+            lines += [f"    class {_ident(n)} {states[n]}" for n in order if n in states]
         return "\n".join(lines)
 
     def to_dot(self, name: str = "dagflow") -> str:
@@ -160,6 +167,16 @@ class DAG:
         lines += [f'    "{u}" -> "{d}";' for u, d in self.edges()]
         lines.append("}")
         return "\n".join(lines)
+
+
+_DEFAULT_STYLE = "fill:#eee,stroke:#999,color:#333"
+_STATE_STYLES = {
+    "success": "fill:#d4edda,stroke:#2e7d32,color:#1b5e20",
+    "cached": "fill:#d6eaf8,stroke:#1565c0,color:#0d47a1",
+    "failed": "fill:#f8d7da,stroke:#c62828,color:#b71c1c",
+    "skipped": "fill:#eee,stroke:#9e9e9e,color:#616161,stroke-dasharray:4",
+    "cancelled": "fill:#fff3cd,stroke:#ef6c00,color:#e65100",
+}
 
 
 def _ident(name: str) -> str:
