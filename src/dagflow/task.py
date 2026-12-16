@@ -141,7 +141,21 @@ def _find_context_param(fn: TaskFn, signature: inspect.Signature) -> str | None:
     return found[0] if found else None
 
 
+def _reject_bare_string(option: str, value: object) -> None:
+    """A bare string would be iterated character by character; fail loudly instead."""
+    if isinstance(value, str):
+        raise TypeError(f"{option}= must be a list of names, not a string; use [{value!r}]")
+
+
+def _exception_types(retry_on: Any) -> tuple[type[BaseException], ...]:
+    """Accept one exception class or an iterable of them."""
+    if isinstance(retry_on, type):
+        return (retry_on,)
+    return tuple(retry_on)
+
+
 def _names(items: Iterable[str | Task]) -> tuple[str, ...]:
+    _reject_bare_string("after", items)
     return tuple(item.name if isinstance(item, Task) else item for item in items)
 
 
@@ -156,7 +170,7 @@ def task(
     retries: int = 0,
     backoff: float = 0.0,
     jitter: float = 0.0,
-    retry_on: Iterable[type[BaseException]] = (Exception,),
+    retry_on: type[BaseException] | Iterable[type[BaseException]] = (Exception,),
     timeout: float | None = None,
     cache: bool = False,
     after: Iterable[str | Task] = (),
@@ -174,7 +188,7 @@ def task(
     retries: int = 0,
     backoff: float = 0.0,
     jitter: float = 0.0,
-    retry_on: Iterable[type[BaseException]] = (Exception,),
+    retry_on: type[BaseException] | Iterable[type[BaseException]] = (Exception,),
     timeout: float | None = None,
     cache: bool = False,
     after: Iterable[str | Task] = (),
@@ -189,7 +203,7 @@ def task(
         retries: Extra attempts after the first failure.
         backoff: Initial delay between attempts, doubled after each failure.
         jitter: Fraction (0-1) of each backoff delay to randomly shave off.
-        retry_on: Exception types that trigger a retry.
+        retry_on: Exception type(s) that trigger a retry.
         timeout: Per-attempt timeout in seconds.
         cache: Reuse results for identical inputs when the run has a cache.
         after: Tasks that must finish first even though no data flows from them.
@@ -202,6 +216,8 @@ def task(
             Raising ``Skip`` for an item drops it from the list.
     """
 
+    _reject_bare_string("tags", tags)
+
     def wrap(func: TaskFn) -> Task:
         return Task(
             fn=func,
@@ -211,7 +227,7 @@ def task(
                 max_attempts=retries + 1,
                 backoff=backoff,
                 jitter=jitter,
-                retry_on=tuple(retry_on),
+                retry_on=_exception_types(retry_on),
             ),
             timeout=timeout,
             cache=cache,
