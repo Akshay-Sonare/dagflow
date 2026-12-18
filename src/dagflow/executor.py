@@ -208,7 +208,7 @@ class Executor:
     ) -> None:
         if max_concurrency < 1:
             raise ValueError("max_concurrency must be >= 1")
-        if timeout is not None and timeout <= 0:
+        if timeout is not None and not timeout > 0:
             raise ValueError("timeout must be > 0")
         self.timeout = timeout
         self.max_concurrency = max_concurrency

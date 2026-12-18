@@ -59,9 +59,10 @@ class RetryPolicy:
     def __post_init__(self) -> None:
         if self.max_attempts < 1:
             raise ValueError("max_attempts must be >= 1")
-        if self.backoff < 0 or self.max_backoff < 0:
+        # Written as `not x >= 0` rather than `x < 0` so NaN (which compares False) is rejected
+        if not (self.backoff >= 0 and self.max_backoff >= 0):
             raise ValueError("backoff values must be >= 0")
-        if self.multiplier < 1:
+        if not self.multiplier >= 1:
             raise ValueError("multiplier must be >= 1")
         if not 0 <= self.jitter <= 1:
             raise ValueError("jitter must be between 0 and 1")
@@ -95,7 +96,7 @@ class Task:
     def __post_init__(self) -> None:
         if not self.name.isidentifier():
             raise ValueError(f"task name {self.name!r} must be a valid identifier")
-        if self.timeout is not None and self.timeout <= 0:
+        if self.timeout is not None and not self.timeout > 0:
             raise ValueError("timeout must be > 0")
         signature = inspect.signature(self.fn)
         for param in signature.parameters.values():
