@@ -284,6 +284,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         Path(args.output).write_text(
             json.dumps(result.to_dict(), indent=2, default=repr) + "\n", encoding="utf-8"
         )
+    if args.mermaid:
+        Path(args.mermaid).write_text(wf.to_mermaid(result) + "\n", encoding="utf-8")
     if args.json:
         print(json.dumps(result.to_dict(), indent=2, default=repr))
     else:
@@ -475,6 +477,11 @@ def build_parser() -> argparse.ArgumentParser:
         "-o",
         metavar="PATH",
         help="also write the JSON results to PATH (keeps the readable summary)",
+    )
+    run.add_argument(
+        "--mermaid",
+        metavar="PATH",
+        help="write the graph to PATH as a Mermaid diagram coloured by each task's final state",
     )
     run.add_argument(
         "--dry-run", action="store_true", help="validate params and print the plan; run nothing"
