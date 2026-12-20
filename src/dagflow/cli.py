@@ -370,6 +370,8 @@ def _cmd_ui(args: argparse.Namespace) -> int:
     try:
         server = DashboardServer(dashboard, args.host, args.port, verbose=args.verbose)
     except OSError as exc:
+        if cache is not None:
+            cache.close()
         raise DagflowError(f"cannot listen on {args.host}:{args.port}: {exc}") from None
     print(f"dagflow dashboard for {wf.name!r} at {server.url}  (Ctrl+C to stop)", file=sys.stderr)
     if not is_loopback(args.host):

@@ -176,6 +176,26 @@ def test_ui_reports_busy_port(wf_file: Path, capsys: pytest.CaptureFixture[str])
     assert "cannot listen" in capsys.readouterr().err
 
 
+def test_ui_closes_cache_when_port_is_busy(
+    wf_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closed: list[bool] = []
+    real_close = SQLiteCache.close
+
+    def tracking_close(self: SQLiteCache) -> None:
+        closed.append(True)
+        real_close(self)
+
+    monkeypatch.setattr(SQLiteCache, "close", tracking_close)
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        argv = ["ui", str(wf_file), "--port", str(port), "--no-browser"]
+        assert main([*argv, "--cache", str(tmp_path / "c.db")]) == 2
+    assert closed == [True]
+
+
 @pytest.mark.parametrize(("host", "warned"), [("127.0.0.1", False), ("0.0.0.0", True)])
 def test_ui_warns_when_exposed_beyond_localhost(
     wf_file: Path,
