@@ -1,5 +1,6 @@
 import asyncio
 import warnings
+from collections.abc import Callable
 
 import pytest
 
@@ -343,3 +344,35 @@ def test_workflow_name_must_be_a_string() -> None:
 
     with pytest.raises(TypeError, match=r"wf\.add"):
         Workflow([a])  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), -1.0])
+def test_task_timeout_rejects_nan_and_negative(bad: float) -> None:
+    def noop() -> None: ...
+
+    with pytest.raises(ValueError, match="timeout"):
+        task(timeout=bad)(noop)
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [
+        lambda nan: RetryPolicy(backoff=nan),
+        lambda nan: RetryPolicy(max_backoff=nan),
+        lambda nan: RetryPolicy(multiplier=nan),
+    ],
+)
+def test_retry_policy_rejects_nan(policy: Callable[[float], RetryPolicy]) -> None:
+    with pytest.raises(ValueError, match=r"backoff|multiplier"):
+        policy(float("nan"))
+
+
+def test_run_timeout_rejects_nan() -> None:
+    wf = Workflow()
+
+    @wf.task
+    def one() -> int:
+        return 1
+
+    with pytest.raises(ValueError, match="timeout"):
+        wf.run(timeout=float("nan"))
