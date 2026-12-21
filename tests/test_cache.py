@@ -182,3 +182,37 @@ def test_refresh_recomputes_but_stores_fresh_result() -> None:
     assert len(calls) == 2
     assert refreshed.cache_stats()["hits"] == 0
     assert wf.run(cache=cache)["a"] == 2  # the refreshed value was written back
+
+
+def test_memory_cache_shares_mutable_values_by_default() -> None:
+    cache = MemoryCache()
+    value: list[int] = []
+    cache.set("k", value)
+    cache.get("k").append(1)
+    assert value == [1]
+
+
+def test_memory_cache_copy_isolates_stored_values() -> None:
+    cache = MemoryCache(copy=True)
+    value: list[int] = [0]
+    cache.set("k", value)
+    value.append(1)  # mutating the original after set doesn't change the entry
+    cache.get("k").append(2)  # nor does mutating what a hit returned
+    assert cache.get("k") == [0]
+
+
+def test_memory_cache_copy_stops_downstream_mutation_poisoning_later_runs() -> None:
+    wf = Workflow("mutate")
+
+    @wf.task(cache=True)
+    def items() -> list[int]:
+        return []
+
+    @wf.task
+    def appender(items: list[int]) -> list[int]:
+        items.append(1)
+        return items
+
+    cache = MemoryCache(copy=True)
+    wf.run(cache=cache)
+    assert wf.run(cache=cache)["appender"] == [1]
