@@ -606,3 +606,26 @@ def test_mermaid_covers_only_the_tasks_that_were_run() -> None:
     assert "class b success" in text
     assert 'c["c"]' in wf.to_mermaid()
     assert "classDef" not in wf.to_mermaid()
+
+
+@pytest.mark.parametrize("flag", ["--output", "--mermaid", "--events", "--cache"])
+def test_run_unwritable_path_is_a_clean_error(
+    wf_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], flag: str
+) -> None:
+    bad = tmp_path / "missing-dir" / "out"
+    assert main(["run", str(wf_file), "-q", flag, str(bad)]) == 2
+    assert capsys.readouterr().err.startswith("error:")
+
+
+def test_run_unwritable_output_fails_before_running(tmp_path: Path) -> None:
+    marker = tmp_path / "ran"
+    flow = tmp_path / "flow.py"
+    flow.write_text(
+        "from dagflow import Workflow\n"
+        "workflow = Workflow()\n"
+        "@workflow.task\n"
+        "def t():\n"
+        f"    open({str(marker)!r}, 'w').close()\n"
+    )
+    assert main(["run", str(flow), "-q", "-o", str(tmp_path / "no" / "r.json")]) == 2
+    assert not marker.exists()

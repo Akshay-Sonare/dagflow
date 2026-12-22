@@ -246,6 +246,12 @@ def _selection(wf: Workflow, args: argparse.Namespace) -> tuple[list[str] | None
     return keep, None
 
 
+def _check_writable(flag: str, path: str | None) -> None:
+    """Raise a clean error when ``path``'s directory is missing, so a long run isn't wasted."""
+    if path and not Path(path).resolve().parent.is_dir():
+        raise DagflowError(f"{flag}: directory does not exist for {path}")
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     wf = load_workflow(args.workflow)
     targets, tags = _selection(wf, args)
@@ -254,6 +260,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         return _dry_run(wf, args)
     if args.events == "-" and args.json:
         raise DagflowError("--events - and --json both write to stdout; send events to a file")
+    for flag, out in (("--output", args.output), ("--mermaid", args.mermaid)):
+        _check_writable(flag, out)  # fail before the run, not after it has finished
     listeners: list[Listener] = [] if args.quiet else [ConsoleReporter()]
     events_file = None
     if args.events == "-":
@@ -550,7 +558,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         code: int = args.handler(args)
-    except (DagflowError, ValueError) as exc:  # ValueError: bad run options, e.g. -j 0
+    except (DagflowError, ValueError, OSError, sqlite3.Error) as exc:
+        # ValueError: bad run options, e.g. -j 0; OSError/sqlite3: unwritable output or cache path
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return code
