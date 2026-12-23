@@ -643,3 +643,17 @@ def test_raise_for_failures_ok_and_skip() -> None:
         raise Skip("nothing to do")
 
     wf.run().raise_for_failures()  # does not raise
+
+
+@pytest.mark.parametrize("bad", [1.5, 2.0, True, "3"])
+def test_concurrency_and_pool_limits_must_be_integers(bad: object) -> None:
+    wf = Workflow("ints")
+
+    @wf.task
+    def a() -> int:
+        return 1
+
+    with pytest.raises(TypeError, match="max_concurrency must be an integer"):
+        wf.run(max_concurrency=bad)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="pool 'x' limit must be an integer"):
+        wf.run(pools={"x": bad})  # type: ignore[dict-item]

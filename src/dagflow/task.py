@@ -57,6 +57,8 @@ class RetryPolicy:
     retry_on: tuple[type[BaseException], ...] = (Exception,)
 
     def __post_init__(self) -> None:
+        if isinstance(self.max_attempts, bool) or not isinstance(self.max_attempts, int):
+            raise TypeError(f"max_attempts must be an integer, got {self.max_attempts!r}")
         if self.max_attempts < 1:
             raise ValueError("max_attempts must be >= 1")
         # Written as `not x >= 0` rather than `x < 0` so NaN (which compares False) is rejected

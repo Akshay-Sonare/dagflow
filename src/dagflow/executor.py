@@ -178,6 +178,12 @@ def _map_items(task: Task, inputs: Mapping[str, Any]) -> list[Any]:
     return list(source)
 
 
+def _require_int(what: str, value: object) -> None:
+    """Reject floats and bools: asyncio.Semaphore(1.5) silently admits two tasks at once."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{what} must be an integer, got {value!r}")
+
+
 class Executor:
     """Runs the tasks of a :class:`~dagflow.graph.DAG` on the current event loop.
 
@@ -206,6 +212,7 @@ class Executor:
         refresh: bool = False,
         bus: EventBus | None = None,
     ) -> None:
+        _require_int("max_concurrency", max_concurrency)
         if max_concurrency < 1:
             raise ValueError("max_concurrency must be >= 1")
         if timeout is not None and not timeout > 0:
@@ -217,6 +224,7 @@ class Executor:
         self.refresh = refresh
         self.pools = dict(pools or {})
         for pool, limit in self.pools.items():
+            _require_int(f"pool {pool!r} limit", limit)
             if limit < 1:
                 raise ValueError(f"pool {pool!r} limit must be >= 1")
         self.bus = bus or EventBus()
