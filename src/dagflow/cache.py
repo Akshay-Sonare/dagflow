@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy as _copy
 import dataclasses
 import hashlib
 import json
@@ -47,15 +48,22 @@ class MemoryCache:
 
     ``ttl`` expires entries that many seconds after they were stored; ``max_size`` keeps
     only the most recently used entries, evicting the least recently used first.
+
+    Results are shared by reference by default, so a downstream task that mutates a cached
+    list or dict also changes what later runs get back. ``copy=True`` deep-copies values on
+    the way in and out to prevent that (values must then be deep-copyable).
     """
 
-    def __init__(self, *, ttl: float | None = None, max_size: int | None = None) -> None:
+    def __init__(
+        self, *, ttl: float | None = None, max_size: int | None = None, copy: bool = False
+    ) -> None:
         if ttl is not None and ttl <= 0:
             raise ValueError("ttl must be > 0")
         if max_size is not None and max_size < 1:
             raise ValueError("max_size must be >= 1")
         self.ttl = ttl
         self.max_size = max_size
+        self.copy = copy
         self._data: OrderedDict[str, tuple[Any, float]] = OrderedDict()
         self._lock = threading.Lock()
 
@@ -69,9 +77,11 @@ class MemoryCache:
                 del self._data[key]
                 return MISSING
             self._data.move_to_end(key)
-            return value
+        return _copy.deepcopy(value) if self.copy else value
 
     def set(self, key: str, value: Any) -> None:
+        if self.copy:
+            value = _copy.deepcopy(value)
         with self._lock:
             self._data[key] = (value, time.monotonic())
             self._data.move_to_end(key)
