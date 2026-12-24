@@ -264,13 +264,15 @@ def _cmd_run(args: argparse.Namespace) -> int:
         _check_writable(flag, out)  # fail before the run, not after it has finished
     listeners: list[Listener] = [] if args.quiet else [ConsoleReporter()]
     events_file = None
-    if args.events == "-":
-        listeners.append(JsonLinesReporter(sys.stdout))
-    elif args.events:
-        events_file = open(args.events, "w", encoding="utf-8")  # noqa: SIM115
-        listeners.append(JsonLinesReporter(events_file))
-    cache = SQLiteCache(args.cache) if args.cache else None
+    cache = None
     try:
+        if args.events == "-":
+            listeners.append(JsonLinesReporter(sys.stdout))
+        elif args.events:
+            events_file = open(args.events, "w", encoding="utf-8")  # noqa: SIM115
+            listeners.append(JsonLinesReporter(events_file))
+        # Opened inside the try so a bad --cache path can't leak the events file.
+        cache = SQLiteCache(args.cache) if args.cache else None
         result = wf.run(
             run_params(args),
             targets=targets,
