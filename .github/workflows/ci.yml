@@ -25,6 +25,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.11", "3.12", "3.13"]
+        # GitHub's macOS runners are often short of capacity, and a job that never
+        # gets one fails after 15 minutes. Run macOS on one Python version only;
+        # Linux and Windows still cover all three.
+        exclude:
+          - os: macos-latest
+            python-version: "3.11"
+          - os: macos-latest
+            python-version: "3.12"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
