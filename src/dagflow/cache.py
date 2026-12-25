@@ -107,11 +107,15 @@ class SQLiteCache:
         self.ttl = ttl
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(os.fspath(path), check_same_thread=False)
-        with self._lock, self._conn:
-            self._conn.execute(
-                "CREATE TABLE IF NOT EXISTS results ("
-                " key TEXT PRIMARY KEY, value BLOB NOT NULL, created REAL NOT NULL)"
-            )
+        try:
+            with self._lock, self._conn:
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS results ("
+                    " key TEXT PRIMARY KEY, value BLOB NOT NULL, created REAL NOT NULL)"
+                )
+        except BaseException:
+            self._conn.close()  # e.g. the file isn't a database; don't leak the connection
+            raise
 
     def get(self, key: str) -> Any:
         with self._lock:
