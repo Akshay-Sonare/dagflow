@@ -1,3 +1,4 @@
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -216,3 +217,24 @@ def test_memory_cache_copy_stops_downstream_mutation_poisoning_later_runs() -> N
     cache = MemoryCache(copy=True)
     wf.run(cache=cache)
     assert wf.run(cache=cache)["appender"] == [1]
+
+
+def test_sqlite_cache_closes_connection_when_file_is_not_a_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[sqlite3.Connection] = []
+    real_connect = sqlite3.connect
+
+    def spy(*args: object, **kwargs: object) -> sqlite3.Connection:
+        conn: sqlite3.Connection = real_connect(*args, **kwargs)  # type: ignore[call-overload]
+        opened.append(conn)
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", spy)
+    junk = tmp_path / "junk.db"
+    junk.write_text("not a database" * 100)
+    with pytest.raises(sqlite3.DatabaseError):
+        SQLiteCache(junk)
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError):  # closed connection
+        opened[0].execute("SELECT 1")
