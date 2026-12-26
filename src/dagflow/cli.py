@@ -45,6 +45,32 @@ def split_spec(spec: str) -> tuple[str, str]:
 def load_workflow(spec: str) -> Workflow:
     """Resolve ``path/to/file.py:name`` or ``package.module:name`` to a Workflow."""
     target, attr = split_spec(spec)
+    try:
+        module = _import_target(target)
+    except DagflowError:
+        raise
+    except Exception as exc:  # the user's module may fail in any way while importing
+        raise DagflowError(f"cannot import {target}: {_describe_import_error(exc)}") from exc
+    found = getattr(module, attr, None)
+    if not isinstance(found, Workflow):
+        raise DagflowError(f"{spec!r} does not name a Workflow (looked for {attr!r})")
+    return found
+
+
+def _describe_import_error(exc: Exception) -> str:
+    """``Type: message`` plus the innermost ``(file, line N)``, which is the user's failing line."""
+    text = f"{type(exc).__name__}: {exc}"
+    if isinstance(exc, SyntaxError):
+        return text  # the message already carries the file name and line number
+    tb = exc.__traceback__
+    where = None
+    while tb is not None:  # innermost frame is the most useful one
+        where = (tb.tb_frame.f_code.co_filename, tb.tb_lineno)
+        tb = tb.tb_next
+    return f"{text} ({where[0]}, line {where[1]})" if where else text
+
+
+def _import_target(target: str) -> Any:
     if target.endswith(".py") or os.sep in target or (os.altsep and os.altsep in target):
         path = Path(target).resolve()
         if not path.is_file():
@@ -58,10 +84,7 @@ def load_workflow(spec: str) -> Workflow:
         module_spec.loader.exec_module(module)
     else:
         module = importlib.import_module(target)
-    found = getattr(module, attr, None)
-    if not isinstance(found, Workflow):
-        raise DagflowError(f"{spec!r} does not name a Workflow (looked for {attr!r})")
-    return found
+    return module
 
 
 def parse_param(raw: str) -> tuple[str, Any]:

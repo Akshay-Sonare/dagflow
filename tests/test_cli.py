@@ -629,3 +629,32 @@ def test_run_unwritable_output_fails_before_running(tmp_path: Path) -> None:
     )
     assert main(["run", str(flow), "-q", "-o", str(tmp_path / "no" / "r.json")]) == 2
     assert not marker.exists()
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("def (:\n", "SyntaxError"),
+        ("import dagflow_no_such_module\n", "ModuleNotFoundError"),
+        ("x = 1\nraise RuntimeError('boom')\n", "RuntimeError: boom"),
+    ],
+)
+def test_broken_workflow_module_is_a_clean_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], source: str, expected: str
+) -> None:
+    flow = tmp_path / "broken.py"
+    flow.write_text(source)
+    assert main(["plan", str(flow)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: cannot import ")
+    assert expected in err
+    assert "Traceback" not in err
+
+
+def test_broken_module_error_names_the_failing_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flow = tmp_path / "broken.py"
+    flow.write_text("x = 1\nraise RuntimeError('boom')\n")
+    assert main(["run", str(flow)]) == 2
+    assert "line 2" in capsys.readouterr().err
