@@ -658,3 +658,25 @@ def test_broken_module_error_names_the_failing_line(
     flow.write_text("x = 1\nraise RuntimeError('boom')\n")
     assert main(["run", str(flow)]) == 2
     assert "line 2" in capsys.readouterr().err
+
+
+def test_broken_module_error_skips_library_frames(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An error raised inside a library is reported at the user's line that led to it."""
+    flow = tmp_path / "broken.py"
+    flow.write_text("import json\n\njson.loads('oops')\n")
+    assert main(["plan", str(flow)]) == 2
+    err = capsys.readouterr().err
+    assert "JSONDecodeError" in err
+    assert err.rstrip().endswith("broken.py, line 3)")
+
+
+def test_missing_module_error_has_no_internal_location(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["plan", "dagflow_no_such_module:wf"]) == 2
+    err = capsys.readouterr().err
+    assert "ModuleNotFoundError" in err
+    assert "frozen" not in err
+    assert ", line " not in err

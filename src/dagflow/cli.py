@@ -10,6 +10,7 @@ import json
 import os
 import sqlite3
 import sys
+import sysconfig
 import webbrowser
 from datetime import datetime
 from pathlib import Path
@@ -58,16 +59,29 @@ def load_workflow(spec: str) -> Workflow:
 
 
 def _describe_import_error(exc: Exception) -> str:
-    """``Type: message`` plus the innermost ``(file, line N)``, which is the user's failing line."""
+    """``Type: message`` plus ``(file, line N)`` for the innermost line of the user's own code."""
     text = f"{type(exc).__name__}: {exc}"
     if isinstance(exc, SyntaxError):
         return text  # the message already carries the file name and line number
     tb = exc.__traceback__
     where = None
-    while tb is not None:  # innermost frame is the most useful one
-        where = (tb.tb_frame.f_code.co_filename, tb.tb_lineno)
+    while tb is not None:
+        filename = tb.tb_frame.f_code.co_filename
+        if not _is_library_file(filename):
+            where = (filename, tb.tb_lineno)
         tb = tb.tb_next
     return f"{text} ({where[0]}, line {where[1]})" if where else text
+
+
+def _is_library_file(filename: str) -> bool:
+    """True for the standard library, installed packages and dagflow itself."""
+    if filename.startswith("<"):  # e.g. <frozen importlib._bootstrap>
+        return True
+    path = Path(filename).resolve()
+    if "site-packages" in path.parts or "dist-packages" in path.parts:
+        return True
+    roots = (sysconfig.get_path("stdlib"), sysconfig.get_path("platstdlib"), Path(__file__).parent)
+    return any(path.is_relative_to(Path(root).resolve()) for root in roots)
 
 
 def _import_target(target: str) -> Any:
