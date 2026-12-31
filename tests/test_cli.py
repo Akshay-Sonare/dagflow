@@ -651,3 +651,54 @@ def test_run_unwritable_output_fails_before_running(tmp_path: Path) -> None:
     )
     assert main(["run", str(flow), "-q", "-o", str(tmp_path / "no" / "r.json")]) == 2
     assert not marker.exists()
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("def (:\n", "SyntaxError"),
+        ("import dagflow_no_such_module\n", "ModuleNotFoundError"),
+        ("x = 1\nraise RuntimeError('boom')\n", "RuntimeError: boom"),
+    ],
+)
+def test_broken_workflow_module_is_a_clean_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], source: str, expected: str
+) -> None:
+    flow = tmp_path / "broken.py"
+    flow.write_text(source)
+    assert main(["plan", str(flow)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: cannot import ")
+    assert expected in err
+    assert "Traceback" not in err
+
+
+def test_broken_module_error_names_the_failing_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flow = tmp_path / "broken.py"
+    flow.write_text("x = 1\nraise RuntimeError('boom')\n")
+    assert main(["run", str(flow)]) == 2
+    assert "line 2" in capsys.readouterr().err
+
+
+def test_broken_module_error_skips_library_frames(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An error raised inside a library is reported at the user's line that led to it."""
+    flow = tmp_path / "broken.py"
+    flow.write_text("import json\n\njson.loads('oops')\n")
+    assert main(["plan", str(flow)]) == 2
+    err = capsys.readouterr().err
+    assert "JSONDecodeError" in err
+    assert err.rstrip().endswith("broken.py, line 3)")
+
+
+def test_missing_module_error_has_no_internal_location(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["plan", "dagflow_no_such_module:wf"]) == 2
+    err = capsys.readouterr().err
+    assert "ModuleNotFoundError" in err
+    assert "frozen" not in err
+    assert ", line " not in err
