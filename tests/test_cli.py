@@ -4,6 +4,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -615,6 +616,27 @@ def test_run_unwritable_path_is_a_clean_error(
     bad = tmp_path / "missing-dir" / "out"
     assert main(["run", str(wf_file), "-q", flag, str(bad)]) == 2
     assert capsys.readouterr().err.startswith("error:")
+
+
+def test_run_bad_cache_path_does_not_leak_events_file(
+    wf_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[Any] = []
+    real_open = open
+
+    def tracking_open(*args: Any, **kwargs: Any) -> Any:
+        f = real_open(*args, **kwargs)
+        opened.append(f)
+        return f
+
+    monkeypatch.setattr("builtins.open", tracking_open)
+    events = tmp_path / "events.jsonl"
+    bad_cache = tmp_path / "missing-dir" / "c.db"
+    code = main(["run", str(wf_file), "-q", "--events", str(events), "--cache", str(bad_cache)])
+    assert code == 2
+    mine = [f for f in opened if getattr(f, "name", None) == str(events)]
+    assert mine
+    assert all(f.closed for f in mine)
 
 
 def test_run_unwritable_output_fails_before_running(tmp_path: Path) -> None:
