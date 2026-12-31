@@ -98,8 +98,13 @@ class Task:
     def __post_init__(self) -> None:
         if not self.name.isidentifier():
             raise ValueError(f"task name {self.name!r} must be a valid identifier")
-        if self.timeout is not None and not self.timeout > 0:
-            raise ValueError("timeout must be > 0")
+        if self.timeout is not None:
+            if isinstance(self.timeout, bool) or not isinstance(self.timeout, int | float):
+                raise TypeError(
+                    f"task {self.name!r}: timeout must be a number, got {self.timeout!r}"
+                )
+            if not self.timeout > 0:
+                raise ValueError("timeout must be > 0")
         signature = inspect.signature(self.fn)
         for param in signature.parameters.values():
             if param.kind not in _KEYWORD_KINDS:
@@ -220,6 +225,10 @@ def task(
     """
 
     _reject_bare_string("tags", tags)
+    if isinstance(retries, bool) or not isinstance(retries, int):
+        raise TypeError(f"retries must be an integer, got {retries!r}")
+    if retries < 0:
+        raise ValueError("retries must be >= 0")
 
     def wrap(func: TaskFn) -> Task:
         return Task(

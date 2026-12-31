@@ -25,3 +25,20 @@ def test_retry_on_accepts_a_single_exception_class() -> None:
 def test_retry_policy_max_attempts_must_be_an_integer(bad: object) -> None:
     with pytest.raises(TypeError, match="max_attempts must be an integer"):
         RetryPolicy(max_attempts=bad)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("retries", [1.5, "2", True, None])
+def test_retries_must_be_an_integer(retries: object) -> None:
+    with pytest.raises(TypeError, match="retries must be an integer"):
+        task(retries=retries)(lambda: 1)  # type: ignore[call-overload]
+
+
+def test_negative_retries_rejected() -> None:
+    with pytest.raises(ValueError, match="retries must be >= 0"):
+        task(retries=-1)(lambda: 1)
+
+
+@pytest.mark.parametrize("timeout", [True, "5"])
+def test_timeout_must_be_a_number(timeout: object) -> None:
+    with pytest.raises(TypeError, match="timeout must be a number"):
+        task(timeout=timeout, name="t")(lambda: 1)  # type: ignore[call-overload]
