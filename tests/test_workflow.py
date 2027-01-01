@@ -376,3 +376,34 @@ def test_run_timeout_rejects_nan() -> None:
 
     with pytest.raises(ValueError, match="timeout"):
         wf.run(timeout=float("nan"))
+
+
+def test_add_is_atomic_when_a_duplicate_is_in_the_batch() -> None:
+    @task
+    def a() -> int:
+        return 1
+
+    @task
+    def b() -> int:
+        return 2
+
+    wf = Workflow("x")
+    wf.add(a)
+    with pytest.raises(DuplicateTaskError):
+        wf.add(b, a)
+    assert list(wf.tasks) == ["a"]
+    with pytest.raises(DuplicateTaskError):
+        wf.add(b, b)
+    assert list(wf.tasks) == ["a"]
+
+
+def test_add_rejects_undecorated_functions_with_a_hint() -> None:
+    def plain() -> int:
+        return 1
+
+    wf = Workflow("x")
+    with pytest.raises(TypeError, match="decorate it with @task"):
+        wf.add(plain)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="expects Task objects"):
+        wf.add(42)  # type: ignore[arg-type]
+    assert len(wf) == 0
