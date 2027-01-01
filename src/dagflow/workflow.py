@@ -62,10 +62,16 @@ class Workflow:
         return MappingProxyType(self._tasks)
 
     def add(self, *tasks: Task) -> None:
+        """Register tasks; all-or-nothing, so a failed call leaves the workflow unchanged."""
+        staged: dict[str, Task] = {}
         for item in tasks:
-            if item.name in self._tasks:
+            if not isinstance(item, Task):
+                hint = " (decorate it with @task first)" if callable(item) else ""
+                raise TypeError(f"Workflow.add() expects Task objects, got {item!r}{hint}")
+            if item.name in self._tasks or item.name in staged:
                 raise DuplicateTaskError(item.name)
-            self._tasks[item.name] = item
+            staged[item.name] = item
+        self._tasks.update(staged)
 
     @overload
     def task(self, fn: TaskFn, /) -> Task: ...
