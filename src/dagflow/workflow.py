@@ -12,7 +12,7 @@ from dagflow.errors import DuplicateTaskError, MissingInputError, UnknownTagErro
 from dagflow.events import EventBus, Listener
 from dagflow.executor import Executor, RunResult
 from dagflow.graph import DAG
-from dagflow.task import Task, TaskFn
+from dagflow.task import Task, TaskFn, _reject_bare_string
 from dagflow.task import task as make_task
 
 
@@ -174,7 +174,10 @@ class Workflow:
 
         Raises:
             UnknownTagError: ``tags`` were given but no task has any of them.
+            TypeError: ``targets`` or ``tags`` is a bare string, not a list of names.
         """
+        _reject_bare_string("targets", targets)
+        _reject_bare_string("tags", tags)
         chosen = list(targets or ())
         wanted = set(tags or ())
         if wanted:
@@ -203,6 +206,7 @@ class Workflow:
             CycleError: the dependencies are circular.
             MissingInputError: a task has an input nobody provides.
         """
+        _reject_bare_string("params", params)
         graph = self.dag()
         selected = self.select(targets, tags)
         if selected:

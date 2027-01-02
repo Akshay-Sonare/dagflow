@@ -376,3 +376,20 @@ def test_run_timeout_rejects_nan() -> None:
 
     with pytest.raises(ValueError, match="timeout"):
         wf.run(timeout=float("nan"))
+
+
+def test_bare_string_selectors_are_rejected() -> None:
+    wf = Workflow("w")
+
+    @wf.task
+    def alpha() -> int:
+        return 1
+
+    # "alpha" would otherwise be split into the unknown tasks 'a', 'l', ...
+    with pytest.raises(TypeError, match=r"targets= must be a list of names.*\['alpha'\]"):
+        wf.run(targets="alpha")
+    with pytest.raises(TypeError, match="tags= must be a list"):
+        wf.plan(tags="etl")
+    with pytest.raises(TypeError, match="params= must be a list"):
+        wf.validate("alpha")
+    assert wf.run(targets=["alpha"]).results["alpha"].value == 1
